@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0f1220">
+<title>俄罗斯方块 · RUS BLOCK</title>
+<style>
+  :root {
+    --bg: #0f1220;
+    --bg2: #1b2140;
+    --panel: rgba(255, 255, 255, .06);
+    --line: rgba(255, 255, 255, .1);
+    --text: #e8ecff;
+    --muted: #8e96ba;
+    --accent: #5eead4;
+    --accent-ink: #06231f;
+    --board: #0a0d19;
+    --grid: rgba(255, 255, 255, .055);
+    --shadow: 0 18px 46px rgba(0, 0, 0, .45);
+  }
+  body.light {
+    --bg: #eef1f8;
+    --bg2: #dbe3f4;
+    --panel: rgba(255, 255, 255, .8);
+    --line: rgba(20, 30, 60, .12);
+    --text: #1b2240;
+    --muted: #65708f;
+    --accent: #0d9488;
+    --accent-ink: #ffffff;
+    --board: #ffffff;
+    --grid: rgba(20, 30, 60, .07);
+    --shadow: 0 18px 46px rgba(30, 40, 80, .18);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+
+  body {
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+    color: var(--text);
+    background: radial-gradient(1200px 800px at 20% 0%, var(--bg2), var(--bg));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  .top {
+    width: 100%;
+    max-width: 720px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px 6px;
+  }
+  .logo { font-weight: 800; font-size: 18px; letter-spacing: 4px; white-space: nowrap; }
+  .logo span { color: var(--accent); }
+  .tools { display: flex; gap: 6px; }
+  .tools button {
+    border: 1px solid var(--line);
+    background: var(--panel);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .tools button:hover { border-color: var(--accent); }
+
+  .stage {
+    --s: 1;
+    --ss: 1;
+    --nw: 100;
+    --nh: 180;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: calc(var(--s) * 10px);
+    margin-top: calc(var(--s) * 6px);
+  }
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--s) * 10px);
+    width: calc(var(--s) * 120px);
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: calc(var(--s) * 12px);
+    padding: calc(var(--s) * 8px);
+  }
+  .label {
+    font-size: calc(var(--s) * 11px);
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-align: center;
+    margin-bottom: calc(var(--s) * 4px);
+  }
+  canvas { display: block; }
+  #hold {
+    width: calc(var(--s) * var(--ss) * 100px);
+    height: calc(var(--s) * var(--ss) * 100px);
+    margin: 0 auto;
+  }
+  #next {
+    width: calc(var(--s) * var(--nw) * 1px);
+    height: calc(var(--s) * var(--nh) * 1px);
+    margin: 0 auto;
+  }
+  .stats { display: flex; flex-direction: column; gap: calc(var(--s) * 10px); }
+  .stat span { display: block; font-size: calc(var(--s) * 10px); letter-spacing: 1px; color: var(--muted); white-space: nowrap; }
+  .stat b {
+    display: block;
+    font-size: calc(var(--s) * 22px);
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .board-wrap {
+    position: relative;
+    width: calc(var(--s) * 300px);
+    height: calc(var(--s) * 600px);
+    border-radius: calc(var(--s) * 10px);
+    background: var(--board);
+    box-shadow: 0 0 0 1px var(--line), var(--shadow);
+    overflow: hidden;
+  }
+  #board { width: 100%; height: 100%; }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--s) * 12px);
+    padding: calc(var(--s) * 16px);
+    text-align: center;
+    background: rgba(10, 13, 25, .88);
+    background: color-mix(in srgb, var(--board) 88%, transparent);
+    transition: opacity .18s;
+  }
+  .overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+  .overlay h1 { font-size: calc(var(--s) * 30px); font-weight: 800; letter-spacing: 6px; }
+  .overlay p { font-size: calc(var(--s) * 13px); line-height: 1.9; color: var(--muted); }
+  .overlay b { color: var(--accent); }
+  .primary {
+    border: 0;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 700;
+    font-size: calc(var(--s) * 16px);
+    letter-spacing: 2px;
+    padding: calc(var(--s) * 10px) calc(var(--s) * 28px);
+    border-radius: 999px;
+  }
+
+  .stage.narrow {
+    --ss: .7;
+    --nw: 150;
+    --nh: 50;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "left right" "board board";
+    gap: calc(var(--s) * 8px);
+    width: calc(var(--s) * 364px);
+  }
+  .stage.narrow .side {
+    width: auto;
+    flex-direction: row;
+    align-items: stretch;
+    gap: calc(var(--s) * 8px);
+  }
+  .stage.narrow .side.left { grid-area: left; }
+  .stage.narrow .side.right { grid-area: right; }
+  .stage.narrow .board-wrap { grid-area: board; justify-self: center; }
+  .stage.narrow .label { display: none; }
+  .stage.narrow .card { display: flex; align-items: center; }
+  .stage.narrow .stats {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr;
+    align-content: center;
+    gap: calc(var(--s) * 4px);
+  }
+  .stage.narrow .stat {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: calc(var(--s) * 6px);
+  }
+  .stage.narrow .stat b { font-size: calc(var(--s) * 15px); }
+
+  .pad {
+    display: none;
+    width: 100%;
+    max-width: 520px;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  }
+  body.touch .pad { display: grid; }
+  .pad button {
+    height: 52px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    touch-action: none;
+  }
+  .pad button.on { background: var(--accent); color: var(--accent-ink); }
+</style>
+</head>
+<body>
+
+<div class="top" id="top">
+  <div class="logo">RUS<span>BLOCK</span></div>
+  <div class="tools">
+    <button id="btnTheme" type="button">主题</button>
+    <button id="btnSound" type="button">音效 开</button>
+    <button id="btnPause" type="button">暂停</button>
+    <button id="btnRestart" type="button">重开</button>
+  </div>
+</div>
+
+<div class="stage" id="stage">
+  <aside class="side left">
+    <div class="card">
+      <div class="label">暂存 HOLD</div>
+      <canvas id="hold"></canvas>
+    </div>
+    <div class="card stats">
+      <div class="stat"><span>分数</span><b id="score">0</b></div>
+      <div class="stat"><span>最高</span><b id="best">0</b></div>
+      <div class="stat"><span>等级</span><b id="level">1</b></div>
+      <div class="stat"><span>消行</span><b id="lines">0</b></div>
+    </div>
+  </aside>
+
+  <div class="board-wrap">
+    <canvas id="board"></canvas>
+    <div class="overlay" id="overlay">
+      <h1 id="ovTitle">RUS BLOCK</h1>
+      <p id="ovText">经典俄罗斯方块</p>
+      <button class="primary" id="ovBtn" type="button">开始游戏</button>
+      <p id="ovRank"></p>
+      <p id="ovKeys">← → 移动　↓ 软降　↑ / X 旋转　Z 反向旋转<br>空格 硬降　C / Shift 暂存　P 暂停　R 重开</p>
+    </div>
+  </div>
+
+  <aside class="side right">
+    <div class="card">
+      <div class="label">下一个 NEXT</div>
+      <canvas id="next"></canvas>
+    </div>
+  </aside>
+</div>
+
+<div class="pad" id="pad">
+  <button type="button" data-act="left">←</button>
+  <button type="button" data-act="right">→</button>
+  <button type="button" data-act="down">↓</button>
+  <button type="button" data-act="rotate">旋转</button>
+  <button type="button" data-act="drop">硬降</button>
+  <button type="button" data-act="hold">暂存</button>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ================= 常量 ================= */
+  const COLS = 10, VISIBLE = 20, HIDDEN = 2, ROWS = VISIBLE + HIDDEN;
+  const CELL = 30, BW = COLS * CELL, BH = VISIBLE * CELL;
+  const LOCK_DELAY = 500, MAX_LOCK_RESETS = 15, DAS = 150, ARR = 35, MAX_LEVEL = 30;
+
+  const SHAPES = {
+    I: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
+    J: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
+    L: [[0, 0, 1], [1, 1, 1], [0, 0, 0]],
+    O: [[0, 0, 0, 0], [0, 1, 1, 0], [0, 1, 1, 0], [0, 0, 0, 0]],
+    S: [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
+    T: [[0, 1, 0], [1, 1, 1], [0, 0, 0]],
+    Z: [[1, 1, 0], [0, 1, 1], [0, 0, 0]],
+  };
+  const COLORS = {
+    I: "#22d3ee", J: "#4f7cff", L: "#fb923c", O: "#facc15",
+    S: "#34d399", T: "#c084fc", Z: "#f87171",
+  };
+
+  // SRS 踢墙表（表中 y 轴向上为正，落到棋盘时取反）
+  const KICKS_JLSTZ = {
+    "0>1": [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],
+    "1>0": [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]],
+    "1>2": [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]],
+    "2>1": [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],
+    "2>3": [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],
+    "3>2": [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]],
+    "3>0": [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]],
+    "0>3": [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],
+  };
+  const KICKS_I = {
+    "0>1": [[0, 0], [-2, 0], [1, 0], [-2, -1], [1, 2]],
+    "1>0": [[0, 0], [2, 0], [-1, 0], [2, 1], [-1, -2]],
+    "1>2": [[0, 0], [-1, 0], [2, 0], [-1, 2], [2, -1]],
+    "2>1": [[0, 0], [1, 0], [-2, 0], [1, -2], [-2, 1]],
+    "2>3": [[0, 0], [2, 0], [-1, 0], [2, 1], [-1, -2]],
+    "3>2": [[0, 0], [-2, 0], [1, 0], [-2, -1], [1, 2]],
+    "3>0": [[0, 0], [1, 0], [-2, 0], [1, -2], [-2, 1]],
+    "0>3": [[0, 0], [-1, 0], [2, 0], [-1, 2], [2, -1]],
+  };
+  const NO_KICK = [[0, 0]];
+
+  const LINE_SCORE = [0, 100, 300, 500, 800];
+  const TSPIN_SCORE = [400, 800, 1200, 1600];
+  const TMINI_SCORE = [100, 200, 400, 800];
+  const PC_SCORE = [0, 800, 1200, 1800, 2000];
+  const LINE_NAME = ["", "单消 SINGLE", "双消 DOUBLE", "三消 TRIPLE", "四消 TETRIS"];
+  const TSPIN_NAME = ["T 旋", "T 旋单消", "T 旋双消", "T 旋三消"];
+
+  const STORE = { best: "rus-block-best", mute: "rus-block-mute", theme: "rus-block-theme", name: "rus-block-name" };
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  };
+
+  /* ================= DOM ================= */
+  const $ = id => document.getElementById(id);
+  const stage = $("stage");
+  const boardCanvas = $("board"), holdCanvas = $("hold"), nextCanvas = $("next");
+  const boardCtx = boardCanvas.getContext("2d");
+  const holdCtx = holdCanvas.getContext("2d");
+  const nextCtx = nextCanvas.getContext("2d");
+
+  let sideScale = 1;
+  let holdBox = { w: 100, h: 100 }, nextBox = { w: 100, h: 180 };
+  let theme = { grid: "rgba(255,255,255,.055)", board: "#0a0d19" };
+
+  /* ================= 音效（WebAudio 合成） ================= */
+  let ac = null;
+  let muted = store.get(STORE.mute) === "1";
+
+  function ensureAudio() {
+    if (muted) return;
+    if (!ac) {
+      try { ac = new (window.AudioContext || window.webkitAudioContext)(); }
+      catch (e) { ac = null; }
+    }
+    if (ac && ac.state === "suspended") ac.resume();
+  }
+
+  function beep(freq, dur, type, vol, delay, slideTo) {
+    if (muted || !ac) return;
+    const t0 = ac.currentTime + (delay || 0);
+    const osc = ac.createOscillator(), gain = ac.createGain();
+    osc.type = type || "square";
+    osc.frequency.setValueAtTime(freq, t0);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    gain.gain.setValueAtTime(vol || 0.05, t0);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
+  }
+
+  const sfx = {
+    move() { beep(240, 0.04, "square", 0.03); },
+    rotate() { beep(360, 0.06, "square", 0.04); },
+    soft() { beep(170, 0.03, "square", 0.02); },
+    hold() { beep(520, 0.07, "triangle", 0.06); beep(780, 0.08, "triangle", 0.05, 0.06); },
+    lock() { beep(150, 0.07, "triangle", 0.07, 0, 90); },
+    drop() { beep(120, 0.12, "sawtooth", 0.07, 0, 50); },
+    start() { [392, 523, 659].forEach((f, i) => beep(f, 0.08, "triangle", 0.06, i * 0.06)); },
+    clear(n) {
+      const f = [523, 659, 784, 1047];
+      for (let i = 0; i <= n; i++) beep(f[i % 4], 0.12, "triangle", 0.07, i * 0.055);
+    },
+    tetris() { [523, 659, 784, 1047, 1319].forEach((f, i) => beep(f, 0.16, "triangle", 0.08, i * 0.05)); },
+    level() { [440, 554, 659, 880].forEach((f, i) => beep(f, 0.09, "square", 0.05, i * 0.07)); },
+    over() { [392, 330, 262, 196].forEach((f, i) => beep(f, 0.22, "sawtooth", 0.06, i * 0.17)); },
+  };
+
+  /* ================= 游戏状态 ================= */
+  let grid = emptyGrid();
+  let bag = [], queue = [];
+  let cur = null, hold = null, canHold = true;
+  let score = 0, best = parseInt(store.get(STORE.best) || "0", 10) || 0;
+  let level = 1, lines = 0, combo = -1, b2b = false;
+  let state = "menu"; // menu | playing | clearing | over
+  let paused = false;
+  let clearAnim = null;
+  let dropAcc = 0, lockAcc = 0, lockResets = 0, lowestY = 0;
+  let lastWasRotate = false, lastKick = 0;
+  let dir = 0, leftHeld = false, rightHeld = false, softHeld = false, dasAcc = 0, arrAcc = 0;
+  let last = 0;
+  const particles = [], popups = [];
+
+  function emptyGrid() {
+    return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  }
+
+  function playing() { return state === "playing" && !paused; }
+
+  /* ================= 方块逻辑 ================= */
+  function fillQueue() {
+    while (queue.length < 5) {
+      if (!bag.length) {
+        bag = Object.keys(SHAPES);
+        for (let i = bag.length - 1; i > 0; i--) {
+          const j = (Math.random() * (i + 1)) | 0;
+          [bag[i], bag[j]] = [bag[j], bag[i]];
+        }
+      }
+      queue.push(bag.pop());
+    }
+  }
+
+  function spawn(type) {
+    const m = SHAPES[type].map(r => r.slice());
+    let maxRow = 0;
+    for (let y = 0; y < m.length; y++) if (m[y].some(Boolean)) maxRow = y;
+    return {
+      type, m, rot: 0,
+      x: Math.floor((COLS - m[0].length) / 2),
+      y: HIDDEN - maxRow,
+    };
+  }
+
+  function collides(m, px, py) {
+    for (let y = 0; y < m.length; y++) {
+      for (let x = 0; x < m[y].length; x++) {
+        if (!m[y][x]) continue;
+        const bx = px + x, by = py + y;
+        if (bx < 0 || bx >= COLS || by >= ROWS) return true;
+        if (by >= 0 && grid[by][bx]) return true;
+      }
+    }
+    return false;
+  }
+
+  function rotateMatrix(m, d) {
+    const n = m.length, out = [];
+    for (let i = 0; i < n; i++) {
+      const row = [];
+      for (let j = 0; j < n; j++) row.push(d > 0 ? m[n - 1 - j][i] : m[j][n - 1 - i]);
+      out.push(row);
+    }
+    return out;
+  }
+
+  function move(dx, dy) {
+    if (collides(cur.m, cur.x + dx, cur.y + dy)) return false;
+    cur.x += dx;
+    cur.y += dy;
+    lastWasRotate = false;
+    return true;
+  }
+
+  function rotate(d) {
+    const from = cur.rot, to = (from + (d > 0 ? 1 : 3)) % 4;
+    const nm = rotateMatrix(cur.m, d);
+    const table = cur.type === "O" ? NO_KICK
+      : (cur.type === "I" ? KICKS_I : KICKS_JLSTZ)[from + ">" + to];
+    for (let i = 0; i < table.length; i++) {
+      const dx = table[i][0], dy = -table[i][1];
+      if (!collides(nm, cur.x + dx, cur.y + dy)) {
+        cur.m = nm;
+        cur.rot = to;
+        cur.x += dx;
+        cur.y += dy;
+        lastWasRotate = true;
+        lastKick = i;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function grounded() { return collides(cur.m, cur.x, cur.y + 1); }
+
+  function resetLock() {
+    if (lockResets < MAX_LOCK_RESETS) { lockAcc = 0; lockResets++; }
+  }
+
+  function shift(d) {
+    if (!move(d, 0)) return false;
+    sfx.move();
+    if (grounded()) resetLock();
+    return true;
+  }
+
+  function stepDown() {
+    if (!move(0, 1)) return false;
+    if (cur.y > lowestY) { lowestY = cur.y; lockResets = 0; }
+    return true;
+  }
+
+  function doRotate(d) {
+    if (!rotate(d)) return false;
+    sfx.rotate();
+    if (grounded()) resetLock();
+    return true;
+  }
+
+  function hardDrop() {
+    let d = 0;
+    while (!grounded()) { cur.y++; d++; }
+    score += d * 2;
+    lastWasRotate = false;
+    sfx.drop();
+    lock();
+  }
+
+  function resetPieceState() {
+    dropAcc = 0; lockAcc = 0; lockResets = 0;
+    lowestY = cur.y;
+    lastWasRotate = false;
+  }
+
+  function doHold() {
+    if (!canHold) return;
+    const t = cur.type;
+    cur = spawn(hold || queue.shift());
+    fillQueue();
+    hold = t;
+    canHold = false;
+    resetPieceState();
+    sfx.hold();
+    if (collides(cur.m, cur.x, cur.y)) gameOver();
+    drawSide();
+  }
+
+  function nextPiece() {
+    cur = spawn(queue.shift());
+    fillQueue();
+    canHold = true;
+    resetPieceState();
+    if (collides(cur.m, cur.x, cur.y)) gameOver();
+    drawSide();
+  }
+
+  function checkTSpin() {
+    if (cur.type !== "T" || !lastWasRotate) return 0;
+    const corners = [[0, 0], [2, 0], [0, 2], [2, 2]];
+    const front = [[0, 1], [1, 3], [2, 3], [3, 2]][cur.rot];
+    let filled = 0, frontFilled = 0;
+    corners.forEach(([cx, cy], i) => {
+      const bx = cur.x + cx, by = cur.y + cy;
+      const solid = bx < 0 || bx >= COLS || by >= ROWS || (by >= 0 && grid[by][bx]);
+      if (solid) { filled++; if (front.includes(i)) frontFilled++; }
+    });
+    if (filled < 3) return 0;
+    return (frontFilled === 2 || lastKick === 4) ? 2 : 1;
+  }
+
+  /* ================= 锁定 / 消行 / 计分 ================= */
+  function gravityMs(lv) {
+    const base = Math.max(0.05, 0.8 - (lv - 1) * 0.007);
+    return Math.max(16, Math.pow(base, lv - 1) * 1000);
+  }
+
+  function lock() {
+    const { m, x, y, type } = cur;
+    for (let i = 0; i < m.length; i++) {
+      for (let j = 0; j < m[i].length; j++) {
+        if (m[i][j] && y + i >= 0) grid[y + i][x + j] = type;
+      }
+    }
+    sfx.lock();
+
+    const tspin = checkTSpin();
+    const rows = [];
+    for (let r = 0; r < ROWS; r++) if (grid[r].every(v => v)) rows.push(r);
+    const n = rows.length;
+
+    if (n > 0) {
+      const perfect = grid.every((row, i) => rows.includes(i) || row.every(v => !v));
+      let base, name;
+      if (tspin === 2) { base = TSPIN_SCORE[n]; name = TSPIN_NAME[n]; }
+      else if (tspin === 1) { base = TMINI_SCORE[n]; name = "小 " + TSPIN_NAME[n]; }
+      else { base = LINE_SCORE[n]; name = LINE_NAME[n]; }
+
+      let pts = base * level;
+      const hard = n === 4 || tspin > 0;
+      if (b2b && hard) { pts = Math.round(pts * 1.5); name = "B2B " + name; }
+      b2b = hard;
+      combo++;
+      if (combo > 0) { pts += 50 * combo * level; name += "  连击 x" + combo; }
+      if (perfect) { pts += PC_SCORE[n] * level; name = "全清 " + name; }
+      score += pts;
+
+      const midY = Math.max(60, Math.min(BH - 60, ((rows[0] + rows[rows.length - 1] + 1) / 2 - HIDDEN) * CELL));
+      popups.push({ text: name, x: BW / 2, y: midY, t: 0, dur: 1100, color: n === 4 || tspin ? "#facc15" : "#5eead4" });
+      popups.push({ text: "+" + pts, x: BW / 2, y: midY + 30, t: 0, dur: 1100, color: "#34d399" });
+
+      for (const r of rows) {
+        if (r < HIDDEN) continue;
+        for (let c = 0; c < COLS; c++) burst(c * CELL + CELL / 2, (r - HIDDEN) * CELL + CELL / 2, COLORS[grid[r][c]], 3);
+      }
+      if (n === 4 || tspin) sfx.tetris(); else sfx.clear(n);
+
+      lines += n;
+      const newLevel = Math.min(MAX_LEVEL, Math.floor(lines / 10) + 1);
+      if (newLevel > level) {
+        level = newLevel;
+        popups.push({ text: "等级 " + level, x: BW / 2, y: BH / 2 - 70, t: 0, dur: 1400, color: "#c084fc" });
+        sfx.level();
+      }
+
+      clearAnim = { rows, t: 0, dur: 220 };
+      state = "clearing";
+    } else {
+      if (tspin) {
+        const pts = (tspin === 2 ? TSPIN_SCORE[0] : TMINI_SCORE[0]) * level;
+        score += pts;
+        popups.push({ text: (tspin === 2 ? "T 旋" : "小 T 旋") + " +" + pts, x: BW / 2, y: BH / 2, t: 0, dur: 900, color: "#c084fc" });
+      }
+      combo = -1;
+      nextPiece();
+    }
+    updateHud();
+  }
+
+  function finishClear() {
+    for (const r of clearAnim.rows) {
+      grid.splice(r, 1);
+      grid.unshift(Array(COLS).fill(null));
+    }
+    clearAnim = null;
+    state = "playing";
+    nextPiece();
+  }
+
+  function gameOver() {
+    state = "over";
+    sfx.over();
+    if (score > best) { best = score; store.set(STORE.best, String(best)); }
+    updateHud();
+    showOverlay("over");
+    submitScore(score);
+  }
+
+  // 排行榜：仅在通过 http(s) 打开时提交
+  async function submitScore(finalScore) {
+    if (location.protocol !== "http:" && location.protocol !== "https:") return;
+    const rankEl = $("ovRank");
+    try {
+      const res = await fetch("/api/scores", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          game: "rus_block",
+          name: store.get(STORE.name) || "PLAYER",
+          score: finalScore,
+        }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.rank && rankEl) rankEl.textContent = "排行榜第 " + data.rank + " 名";
+    } catch (e) {}
+  }
+
+  /* ================= 特效 ================= */
+  function burst(px, py, color, count) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * 3.5;
+      particles.push({ x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.5, life: 1, color, size: 2 + Math.random() * 3 });
+    }
+  }
+
+  function updateFx(dt) {
+    const k = dt / 16.667;
+    for (const p of particles) {
+      p.x += p.vx * k;
+      p.y += p.vy * k;
+      p.vy += 0.16 * k;
+      p.life -= 0.022 * k;
+    }
+    for (let i = particles.length - 1; i >= 0; i--) if (particles[i].life <= 0) particles.splice(i, 1);
+    for (const t of popups) t.t += dt;
+    for (let i = popups.length - 1; i >= 0; i--) if (popups[i].t >= popups[i].dur) popups.splice(i, 1);
+  }
+
+  /* ================= 绘制 ================= */
+  function rr(c, x, y, w, h, r) {
+    c.beginPath();
+    if (c.roundRect) { c.roundRect(x, y, w, h, r); return; }
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  function drawBlock(c, px, py, s, color, alpha) {
+    const r = Math.max(2, s * 0.2), a = alpha === undefined ? 1 : alpha;
+    c.globalAlpha = a;
+    c.fillStyle = color;
+    rr(c, px + 1, py + 1, s - 2, s - 2, r);
+    c.fill();
+    c.fillStyle = "rgba(255,255,255,.28)";
+    rr(c, px + 4, py + 4, s - 8, (s - 8) * 0.3, r * 0.5);
+    c.fill();
+    c.fillStyle = "rgba(0,0,0,.16)";
+    rr(c, px + 4, py + s - 4 - (s - 8) * 0.26, s - 8, (s - 8) * 0.26, r * 0.5);
+    c.fill();
+    c.globalAlpha = 1;
+  }
+
+  function eachCell(m, x, y, fn) {
+    for (let i = 0; i < m.length; i++) {
+      for (let j = 0; j < m[i].length; j++) if (m[i][j]) fn(x + j, y + i);
+    }
+  }
+
+  function render() {
+    const c = boardCtx;
+    c.clearRect(0, 0, BW, BH);
+
+    c.strokeStyle = theme.grid;
+    c.lineWidth = 1;
+    c.beginPath();
+    for (let x = 1; x < COLS; x++) { c.moveTo(x * CELL + 0.5, 0); c.lineTo(x * CELL + 0.5, BH); }
+    for (let y = 1; y < VISIBLE; y++) { c.moveTo(0, y * CELL + 0.5); c.lineTo(BW, y * CELL + 0.5); }
+    c.stroke();
+
+    const rows = clearAnim ? clearAnim.rows : null;
+    for (let r = HIDDEN; r < ROWS; r++) {
+      if (rows && rows.includes(r)) continue;
+      for (let x = 0; x < COLS; x++) {
+        const t = grid[r][x];
+        if (t) drawBlock(c, x * CELL, (r - HIDDEN) * CELL, CELL, COLORS[t]);
+      }
+    }
+
+    if (rows) {
+      const k = Math.min(1, clearAnim.t / clearAnim.dur);
+      for (const r of rows) {
+        if (r < HIDDEN) continue;
+        const py = (r - HIDDEN) * CELL;
+        for (let x = 0; x < COLS; x++) drawBlock(c, x * CELL, py, CELL, COLORS[grid[r][x]], 1 - k * 0.8);
+        c.fillStyle = "rgba(255,255,255," + (0.8 * (1 - k)).toFixed(3) + ")";
+        c.fillRect(0, py, BW, CELL);
+      }
+    }
+
+    if (cur && (state === "playing" || state === "clearing") && !rows) {
+      let gy = cur.y;
+      while (!collides(cur.m, cur.x, gy + 1)) gy++;
+      if (gy > cur.y) {
+        c.save();
+        c.strokeStyle = COLORS[cur.type];
+        c.lineWidth = 2;
+        c.globalAlpha = 0.5;
+        eachCell(cur.m, cur.x, gy, (bx, by) => {
+          const py = (by - HIDDEN) * CELL;
+          if (py >= 0) { rr(c, bx * CELL + 3, py + 3, CELL - 6, CELL - 6, 5); c.stroke(); }
+        });
+        c.restore();
+      }
+      eachCell(cur.m, cur.x, cur.y, (bx, by) => {
+        const py = (by - HIDDEN) * CELL;
+        if (py >= 0) drawBlock(c, bx * CELL, py, CELL, COLORS[cur.type]);
+      });
+    }
+
+    for (const p of particles) {
+      c.globalAlpha = Math.max(0, p.life);
+      c.fillStyle = p.color;
+      c.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    }
+    c.globalAlpha = 1;
+
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    for (const t of popups) {
+      const k = t.t / t.dur;
+      const a = k < 0.12 ? k / 0.12 : 1 - Math.pow((k - 0.12) / 0.88, 2);
+      const y = t.y - 24 * k;
+      c.globalAlpha = Math.max(0, Math.min(1, a));
+      c.font = "800 " + (t.size || 20) + "px \"Segoe UI\",\"Microsoft YaHei\",sans-serif";
+      c.lineWidth = 4;
+      c.strokeStyle = theme.board;
+      c.strokeText(t.text, t.x, y);
+      c.fillStyle = t.color;
+      c.fillText(t.text, t.x, y);
+    }
+    c.globalAlpha = 1;
+  }
+
+  function drawMini(c, type, bx, by, bw, bh, size, alpha) {
+    if (!type) return;
+    const m = SHAPES[type];
+    let x0 = 9, x1 = -1, y0 = 9, y1 = -1;
+    for (let i = 0; i < m.length; i++) {
+      for (let j = 0; j < m[i].length; j++) {
+        if (!m[i][j]) continue;
+        x0 = Math.min(x0, j); x1 = Math.max(x1, j);
+        y0 = Math.min(y0, i); y1 = Math.max(y1, i);
+      }
+    }
+    const ox = bx + (bw - (x1 - x0 + 1) * size) / 2;
+    const oy = by + (bh - (y1 - y0 + 1) * size) / 2;
+    for (let i = y0; i <= y1; i++) {
+      for (let j = x0; j <= x1; j++) {
+        if (m[i][j]) drawBlock(c, ox + (j - x0) * size, oy + (i - y0) * size, size, COLORS[type], alpha);
+      }
+    }
+  }
+
+  function drawSide() {
+    holdCtx.clearRect(0, 0, holdBox.w, holdBox.h);
+    if (hold) drawMini(holdCtx, hold, 0, 0, holdBox.w, holdBox.h, 22 * sideScale, canHold ? 1 : 0.35);
+
+    nextCtx.clearRect(0, 0, nextBox.w, nextBox.h);
+    const vertical = nextBox.h > nextBox.w;
+    const n = 3;
+    const slotW = vertical ? nextBox.w : nextBox.w / n;
+    const slotH = vertical ? nextBox.h / n : nextBox.h;
+    const size = vertical ? 20 : 11;
+    for (let i = 0; i < n; i++) {
+      const t = queue[i];
+      if (!t) continue;
+      drawMini(nextCtx, t, vertical ? 0 : i * slotW, vertical ? i * slotH : 0, slotW, slotH, size, i === 0 ? 1 : 0.75);
+    }
+  }
+
+  /* ================= 布局 ================= */
+  function readTheme() {
+    const cs = getComputedStyle(document.body);
+    theme = {
+      grid: cs.getPropertyValue("--grid").trim() || theme.grid,
+      board: cs.getPropertyValue("--board").trim() || theme.board,
+    };
+  }
+
+  function fit(canvas, ctx, lw, lh, scale) {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.max(1, Math.round(lw * scale * dpr));
+    canvas.height = Math.max(1, Math.round(lh * scale * dpr));
+    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+  }
+
+  function layout() {
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    document.body.classList.toggle("touch", touch);
+    const padH = touch ? $("pad").offsetHeight : 0;
+    const availW = window.innerWidth - 12;
+    const availH = window.innerHeight - $("top").offsetHeight - padH - 16;
+
+    const sWide = Math.min(availW / 560, availH / 612);
+    const sNarrow = Math.min(availW / 364, availH / 716);
+    const narrow = sNarrow > sWide;
+    const s = Math.max(0.3, narrow ? sNarrow : sWide);
+
+    stage.classList.toggle("narrow", narrow);
+    stage.style.setProperty("--s", s.toFixed(4));
+
+    sideScale = narrow ? 0.7 : 1;
+    holdBox = { w: 100 * sideScale, h: 100 * sideScale };
+    nextBox = narrow ? { w: 150, h: 50 } : { w: 100, h: 180 };
+
+    fit(boardCanvas, boardCtx, BW, BH, s);
+    fit(holdCanvas, holdCtx, holdBox.w, holdBox.h, s * sideScale);
+    fit(nextCanvas, nextCtx, nextBox.w, nextBox.h, s);
+    readTheme();
+    drawSide();
+  }
+
+  /* ================= HUD / 遮罩 ================= */
+  const hudCache = { score: -1, best: -1, level: -1, lines: -1 };
+  function updateHud() {
+    if (hudCache.score !== score) { hudCache.score = score; $("score").textContent = score; }
+    if (hudCache.best !== best) { hudCache.best = best; $("best").textContent = best; }
+    if (hudCache.level !== level) { hudCache.level = level; $("level").textContent = level; }
+    if (hudCache.lines !== lines) { hudCache.lines = lines; $("lines").textContent = lines; }
+  }
+
+  function showOverlay(kind) {
+    const ov = $("overlay");
+    if (!kind) { ov.classList.add("hidden"); return; }
+    ov.classList.remove("hidden");
+    $("ovKeys").style.display = kind === "menu" ? "" : "none";
+    $("ovRank").textContent = "";
+    if (kind === "menu") {
+      $("ovTitle").textContent = "RUS BLOCK";
+      $("ovText").textContent = "经典俄罗斯方块";
+      $("ovBtn").textContent = "开始游戏";
+    } else if (kind === "paused") {
+      $("ovTitle").textContent = "已暂停";
+      $("ovText").textContent = "休息一下";
+      $("ovBtn").textContent = "继续游戏";
+    } else {
+      $("ovTitle").textContent = "游戏结束";
+      $("ovText").innerHTML = "得分 <b>" + score + "</b>　最高 <b>" + best + "</b><br>消行 " + lines + "　等级 " + level;
+      $("ovBtn").textContent = "再来一局";
+    }
+  }
+
+  /* ================= 流程 ================= */
+  function start() {
+    ensureAudio();
+    grid = emptyGrid();
+    bag = []; queue = [];
+    fillQueue();
+    score = 0; level = 1; lines = 0; combo = -1; b2b = false;
+    hold = null; canHold = true; cur = null;
+    clearAnim = null;
+    particles.length = 0; popups.length = 0;
+    dir = 0; leftHeld = rightHeld = softHeld = false; dasAcc = arrAcc = 0;
+    paused = false;
+    state = "playing";
+    showOverlay(null);
+    $("btnPause").textContent = "暂停";
+    nextPiece();
+    updateHud();
+    sfx.start();
+  }
+
+  function togglePause() {
+    if (state !== "playing" && state !== "clearing") return;
+    paused = !paused;
+    showOverlay(paused ? "paused" : null);
+    $("btnPause").textContent = paused ? "继续" : "暂停";
+    last = performance.now();
+  }
+
+  function primaryAction() {
+    if (state === "menu" || state === "over") start();
+    else if (paused) togglePause();
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    store.set(STORE.mute, muted ? "1" : "0");
+    $("btnSound").textContent = muted ? "音效 关" : "音效 开";
+    if (!muted) ensureAudio();
+  }
+
+  function applyTheme(name) {
+    const light = name === "light";
+    document.body.classList.toggle("light", light);
+    document.querySelector('meta[name="theme-color"]').setAttribute("content", light ? "#eef1f8" : "#0f1220");
+    store.set(STORE.theme, light ? "light" : "dark");
+    readTheme();
+  }
+
+  /* ================= 输入 ================= */
+  function setDir(d, down) {
+    if (down) {
+      if (d < 0) leftHeld = true; else rightHeld = true;
+      dir = d; dasAcc = 0; arrAcc = 0;
+      if (playing()) shift(d);
+    } else {
+      if (d < 0) leftHeld = false; else rightHeld = false;
+      const nd = leftHeld ? -1 : (rightHeld ? 1 : 0);
+      if (nd !== dir) { dir = nd; dasAcc = 0; arrAcc = 0; }
+    }
+  }
+
+  function setSoft(down) {
+    softHeld = down;
+    if (down && playing()) {
+      dropAcc = 0;
+      if (stepDown()) { score++; sfx.soft(); updateHud(); }
+    }
+  }
+
+  function releaseAll() {
+    leftHeld = rightHeld = softHeld = false;
+    dir = 0; dasAcc = arrAcc = 0;
+  }
+
+  const KEY_ACTIONS = {
+    ArrowLeft: () => setDir(-1, true),
+    ArrowRight: () => setDir(1, true),
+    ArrowDown: () => setSoft(true),
+    ArrowUp: () => { if (playing()) doRotate(1); },
+    KeyX: () => { if (playing()) doRotate(1); },
+    KeyZ: () => { if (playing()) doRotate(-1); },
+    Space: () => { if (playing()) { hardDrop(); updateHud(); } else primaryAction(); },
+    KeyC: () => { if (playing()) doHold(); },
+    ShiftLeft: () => { if (playing()) doHold(); },
+    ShiftRight: () => { if (playing()) doHold(); },
+    Enter: () => primaryAction(),
+    NumpadEnter: () => primaryAction(),
+    KeyP: () => togglePause(),
+    Escape: () => togglePause(),
+    KeyR: () => start(),
+    KeyM: () => toggleMute(),
+  };
+  const KEY_RELEASE = {
+    ArrowLeft: () => setDir(-1, false),
+    ArrowRight: () => setDir(1, false),
+    ArrowDown: () => setSoft(false),
+  };
+
+  window.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const act = KEY_ACTIONS[e.code];
+    if (!act) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    ensureAudio();
+    act();
+  });
+
+  window.addEventListener("keyup", e => {
+    const rel = KEY_RELEASE[e.code];
+    if (rel) rel();
+  });
+
+  window.addEventListener("blur", () => {
+    releaseAll();
+    if ((state === "playing" || state === "clearing") && !paused) togglePause();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && (state === "playing" || state === "clearing") && !paused) togglePause();
+  });
+
+  const pad = $("pad");
+  pad.addEventListener("pointerdown", e => {
+    const b = e.target.closest("button[data-act]");
+    if (!b) return;
+    e.preventDefault();
+    ensureAudio();
+    b.classList.add("on");
+    if (b.setPointerCapture) { try { b.setPointerCapture(e.pointerId); } catch (err) {} }
+    const a = b.dataset.act;
+    if (a === "left") setDir(-1, true);
+    else if (a === "right") setDir(1, true);
+    else if (a === "down") setSoft(true);
+    else if (!playing()) return;
+    else if (a === "rotate") doRotate(1);
+    else if (a === "drop") { hardDrop(); updateHud(); }
+    else if (a === "hold") doHold();
+  });
+  ["pointerup", "pointercancel"].forEach(ev => {
+    pad.addEventListener(ev, e => {
+      const b = e.target.closest("button[data-act]");
+      if (!b) return;
+      b.classList.remove("on");
+      const a = b.dataset.act;
+      if (a === "left") setDir(-1, false);
+      else if (a === "right") setDir(1, false);
+      else if (a === "down") setSoft(false);
+    });
+  });
+  pad.addEventListener("contextmenu", e => e.preventDefault());
+
+  function bindButton(id, fn) {
+    $(id).addEventListener("click", e => {
+      e.currentTarget.blur();
+      ensureAudio();
+      fn();
+    });
+  }
+  bindButton("btnTheme", () => applyTheme(document.body.classList.contains("light") ? "dark" : "light"));
+  bindButton("btnSound", toggleMute);
+  bindButton("btnPause", togglePause);
+  bindButton("btnRestart", start);
+  bindButton("ovBtn", primaryAction);
+
+  window.addEventListener("resize", layout);
+  window.addEventListener("orientationchange", layout);
+
+  /* ================= 主循环 ================= */
+  function update(dt) {
+    updateFx(dt);
+    if (paused) return;
+
+    if (state === "clearing") {
+      clearAnim.t += dt;
+      if (clearAnim.t >= clearAnim.dur) finishClear();
+      return;
+    }
+    if (state !== "playing") return;
+
+    if (dir !== 0) {
+      dasAcc += dt;
+      if (dasAcc >= DAS) {
+        arrAcc += dt;
+        while (arrAcc >= ARR) {
+          arrAcc -= ARR;
+          if (!shift(dir)) break;
+        }
+      }
+    }
+
+    if (grounded()) {
+      lockAcc += dt;
+      if (lockAcc >= LOCK_DELAY) { lock(); return; }
+    } else {
+      lockAcc = 0;
+      dropAcc += dt;
+      const interval = softHeld ? Math.min(gravityMs(level), 45) : gravityMs(level);
+      while (dropAcc >= interval) {
+        dropAcc -= interval;
+        if (!stepDown()) { dropAcc = 0; break; }
+        if (softHeld) score++;
+      }
+    }
+    updateHud();
+  }
+
+  function frame(now) {
+    const dt = Math.min(50, Math.max(0, now - last));
+    last = now;
+    update(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  /* ================= 启动 ================= */
+  applyTheme(store.get(STORE.theme) || "dark");
+  $("btnSound").textContent = muted ? "音效 关" : "音效 开";
+  fillQueue();
+  updateHud();
+  layout();
+  showOverlay("menu");
+  requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
+})();
+</script>
+</body>
+</html>
